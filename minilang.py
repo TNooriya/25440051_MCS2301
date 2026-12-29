@@ -6,7 +6,8 @@ from dataclasses import dataclass
 # ─────────────────────────────────────────
 class ParseError(Exception):
     pass
-
+class TypeErrorML(Exception):
+    pass
 # ─────────────────────────────────────────
 # 2. LEXER (Tokenizer)
 # ─────────────────────────────────────────
@@ -307,7 +308,81 @@ class Parser:
             return node
 
         raise ParseError(f"PARSE ERROR at {tok.line}:{tok.col}: expected expression")
+# ─────────────────────────────────────────
+# 4b. TYPE CHECKER (Static Semantics)
+# ─────────────────────────────────────────
+def type_check(node, env):
+    if isinstance(node, IntLit):
+        return "int"
 
+    if isinstance(node, BoolLit):
+        return "bool"
+
+    if isinstance(node, Var):
+        if node.name not in env:
+            raise TypeErrorML(f"TYPE ERROR: undeclared variable '{node.name}'")
+        if env[node.name] == "fun":
+            raise TypeErrorML(f"TYPE ERROR: function '{node.name}' used as a value")
+        return env[node.name]
+
+    if isinstance(node, NotOp):
+        t = type_check(node.expr, env)
+        if t != "bool":
+            raise TypeErrorML(f"TYPE ERROR: 'not' requires bool operand, got {t}")
+        return "bool"
+
+    if isinstance(node, BinOp):
+        lt = type_check(node.left, env)
+        rt = type_check(node.right, env)
+        if node.op in ("+", "-", "*", "/", "%", "^"):
+            if lt != "int" or rt != "int":
+                raise TypeErrorML(f"TYPE ERROR: operator '{node.op}' requires int operands, got {lt} and {rt}")
+            return "int"
+        if node.op in ("<", "=="):
+            if lt != "int" or rt != "int":
+                raise TypeErrorML(f"TYPE ERROR: operator '{node.op}' requires int operands, got {lt} and {rt}")
+            return "bool"
+        if node.op in ("and", "or"):
+            if lt != "bool" or rt != "bool":
+                raise TypeErrorML(f"TYPE ERROR: operator '{node.op}' requires bool operands, got {lt} and {rt}")
+            return "bool"
+
+    if isinstance(node, Max):
+        lt = type_check(node.left, env)
+        rt = type_check(node.right, env)
+        if lt != "int" or rt != "int":
+            raise TypeErrorML(f"TYPE ERROR: max() requires int arguments, got {lt} and {rt}")
+        return "int"
+
+    if isinstance(node, If):
+        ct = type_check(node.cond, env)
+        if ct != "bool":
+            raise TypeErrorML(f"TYPE ERROR: if condition must be bool, got {ct}")
+        t1 = type_check(node.then_b, env)
+        t2 = type_check(node.else_b, env)
+        if t1 != t2:
+            raise TypeErrorML(f"TYPE ERROR: if branches must have same type, got {t1} and {t2}")
+        return t1
+
+    if isinstance(node, Let):
+        vt = type_check(node.val, env)
+        return type_check(node.body, {**env, node.name: vt})
+
+    if isinstance(node, Fun):
+        # All functions are int -> int and non-recursive
+        body_env = {**env, node.param: "int"}
+        ret = type_check(node.body, body_env)
+        if ret != "int":
+            raise TypeErrorML(f"TYPE ERROR: function '{node.name}' must return int, got {ret}")
+        return type_check(node.in_expr, {**env, node.name: "fun"})
+
+    if isinstance(node, Call):
+        if node.name not in env or env[node.name] != "fun":
+            raise TypeErrorML(f"TYPE ERROR: undeclared function '{node.name}'")
+        at = type_check(node.arg, env)
+        if at != "int":
+            raise TypeErrorML(f"TYPE ERROR: function '{node.name}' expects int argument, got {at}")
+        return "int"
 # ─────────────────────────────────────────
 # 5. CLI
 # ─────────────────────────────────────────
@@ -327,9 +402,13 @@ def main():
         ast = Parser(tokens).parse()
         if cmd == "ast":
             print(ast.to_sexp())
-        else:
-            print(f"Command '{cmd}' coming next.")
-    except ParseError as e:
+            return
+        type_check(ast, {})
+        if cmd == "check":
+            print("OK")
+            return
+        print(f"Command '{cmd}' coming next.")
+    except (ParseError, TypeErrorML) as e:
         print(e)
         sys.exit(1)
 
