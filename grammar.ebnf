@@ -1,0 +1,39 @@
+Program   ::= Expr EOF
+
+Expr      ::= "let" "fun" Ident "(" Ident ")" "=" Expr "in" Expr
+            | "let" Ident "=" Expr "in" Expr
+            | "if" Expr "then" Expr "else" Expr
+            | OrExpr
+
+OrExpr    ::= OrExpr "or" AndExpr
+            | AndExpr
+
+AndExpr   ::= AndExpr "and" NotExpr
+            | NotExpr
+
+NotExpr   ::= "not" NotExpr
+            | CmpExpr
+
+CmpExpr   ::= AddExpr ( "<" | "==" ) AddExpr
+            | AddExpr
+
+AddExpr   ::= AddExpr ( "+" | "-" ) MulExpr
+            | MulExpr
+
+MulExpr   ::= MulExpr ( "*" | "/" | "%" ) PowExpr
+            | PowExpr
+
+PowExpr   ::= PowExpr "^" Primary
+            | Primary
+
+Primary   ::= IntLit
+            | "true" | "false"
+            | "max" "(" Expr "," Expr ")"
+            | Ident "(" Expr ")"
+            | Ident
+            | "(" Expr ")"
+
+Ident     ::= Letter ( Letter | Digit | "_" )*
+IntLit    ::= Digit+
+Letter    ::= "a".."z" | "A".."Z"
+Digit     ::= "0".."9"
