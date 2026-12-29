@@ -8,6 +8,8 @@ class ParseError(Exception):
     pass
 class TypeErrorML(Exception):
     pass
+class RuntimeErrorML(Exception):
+    pass
 # ─────────────────────────────────────────
 # 2. LEXER (Tokenizer)
 # ─────────────────────────────────────────
@@ -383,6 +385,70 @@ def type_check(node, env):
         if at != "int":
             raise TypeErrorML(f"TYPE ERROR: function '{node.name}' expects int argument, got {at}")
         return "int"
+    # ─────────────────────────────────────────
+# 4c. INTERPRETER (Dynamic Semantics)
+# ─────────────────────────────────────────
+def eval_expr(node, env, scope="static"):
+    if isinstance(node, IntLit):
+        return node.value
+
+    if isinstance(node, BoolLit):
+        return node.value
+
+    if isinstance(node, Var):
+        return env[node.name]
+
+    if isinstance(node, NotOp):
+        return not eval_expr(node.expr, env, scope)
+
+    if isinstance(node, Max):
+        return max(
+            eval_expr(node.left, env, scope),
+            eval_expr(node.right, env, scope),
+        )
+
+    if isinstance(node, BinOp):
+        a = eval_expr(node.left, env, scope)
+        b = eval_expr(node.right, env, scope)
+        if node.op == "+": return a + b
+        if node.op == "-": return a - b
+        if node.op == "*": return a * b
+        if node.op == "/":
+            if b == 0:
+                raise RuntimeErrorML("RUNTIME ERROR: division by zero")
+            # Round toward zero (unlike Python's //)
+            return int(a / b)
+        if node.op == "%":
+            if b == 0:
+                raise RuntimeErrorML("RUNTIME ERROR: modulo by zero")
+            # Remainder of division rounded toward zero, keeping sign of a
+            return a - b * int(a / b)
+        if node.op == "^":
+            if b < 0:
+                raise RuntimeErrorML("RUNTIME ERROR: negative exponent")
+            return a ** b
+        if node.op == "<": return a < b
+        if node.op == "==": return a == b
+        if node.op == "and": return a and b
+        if node.op == "or": return a or b
+
+    if isinstance(node, If):
+        cond = eval_expr(node.cond, env, scope)
+        return eval_expr(node.then_b if cond else node.else_b, env, scope)
+
+    if isinstance(node, Let):
+        val = eval_expr(node.val, env, scope)
+        return eval_expr(node.body, {**env, node.name: val}, scope)
+
+    if isinstance(node, Fun):
+        closure = ("closure", node.param, node.body, env.copy())
+        return eval_expr(node.in_expr, {**env, node.name: closure}, scope)
+
+    if isinstance(node, Call):
+        _, param, body, def_env = env[node.name]
+        arg_val = eval_expr(node.arg, env, scope)
+        base_env = def_env if scope == "static" else env
+        return eval_expr(body, {**base_env, param: arg_val}, scope)
 # ─────────────────────────────────────────
 # 5. CLI
 # ─────────────────────────────────────────
@@ -407,8 +473,18 @@ def main():
         if cmd == "check":
             print("OK")
             return
-        print(f"Command '{cmd}' coming next.")
-    except (ParseError, TypeErrorML) as e:
+        if cmd == "run":
+            scope = "static"
+            if len(sys.argv) > 3 and sys.argv[3].startswith("--scope="):
+                scope = sys.argv[3].split("=")[1]
+            result = eval_expr(ast, {}, scope)
+            if isinstance(result, bool):
+                print("true" if result else "false")
+            else:
+                print(result)
+            return
+        raise RuntimeErrorML(f"Unknown command: {cmd}")
+    except (ParseError, TypeErrorML, RuntimeErrorML) as e:
         print(e)
         sys.exit(1)
 
