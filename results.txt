@@ -1,0 +1,66 @@
+﻿=== parse_err1.ml ===
+AST: PARSE ERROR at 1:11: expected in
+CHECK: PARSE ERROR at 1:11: expected in
+STATIC: PARSE ERROR at 1:11: expected in
+DYNAMIC: PARSE ERROR at 1:11: expected in
+
+=== parse_err2.ml ===
+AST: PARSE ERROR at 2:1: expected )
+CHECK: PARSE ERROR at 2:1: expected )
+STATIC: PARSE ERROR at 2:1: expected )
+DYNAMIC: PARSE ERROR at 2:1: expected )
+
+=== pass_div_mod_neg.ml ===
+AST: (+ (/ (- 0 7) 2) (% (- 0 7) 2))
+CHECK: OK
+STATIC: -4
+DYNAMIC: -4
+
+=== pass_max.ml ===
+AST: (* (max (+ 1 2) 3) 2)
+CHECK: OK
+STATIC: 6
+DYNAMIC: 6
+
+=== pass_mod.ml ===
+AST: (+ (* (% 7 3) 2) 1)
+CHECK: OK
+STATIC: 3
+DYNAMIC: 3
+
+=== pass_pow_sub.ml ===
+AST: (- (^ (^ 2 3) 2) 411)
+CHECK: OK
+STATIC: -347
+DYNAMIC: -347
+
+=== runtime_err.ml ===
+AST: (/ 10 (- 2 2))
+CHECK: OK
+STATIC: RUNTIME ERROR: division by zero
+DYNAMIC: RUNTIME ERROR: division by zero
+
+=== scope1.ml ===
+AST: (let base 5 (fun addBase x (+ x base) (let base 20 (call addBase 3))))
+CHECK: OK
+STATIC: 8
+DYNAMIC: 23
+
+=== scope2.ml ===
+AST: (let factor 2 (fun mult n (* n factor) (let factor 10 (if (< (call mult 4) 20) (call mult 3) 0))))
+CHECK: OK
+STATIC: 6
+DYNAMIC: 0
+
+=== type_err1.ml ===
+AST: (if (< 1 2) 42 true)
+CHECK: TYPE ERROR: if branches must have same type, got int and bool
+STATIC: TYPE ERROR: if branches must have same type, got int and bool
+DYNAMIC: TYPE ERROR: if branches must have same type, got int and bool
+
+=== type_err2.ml ===
+AST: (fun inc x (+ x 1) (call inc true))
+CHECK: TYPE ERROR: function 'inc' expects int argument, got bool
+STATIC: TYPE ERROR: function 'inc' expects int argument, got bool
+DYNAMIC: TYPE ERROR: function 'inc' expects int argument, got bool
+
