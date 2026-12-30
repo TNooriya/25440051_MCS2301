@@ -1,66 +1,205 @@
-﻿=== parse_err1.ml ===
-AST: PARSE ERROR at 1:11: expected in
-CHECK: PARSE ERROR at 1:11: expected in
-STATIC: PARSE ERROR at 1:11: expected in
-DYNAMIC: PARSE ERROR at 1:11: expected in
+=== tests\parse_err1.ml
+let x = 5 x + 1
+# expect ast: PARSE ERROR at 1:11: expected in
 
-=== parse_err2.ml ===
-AST: PARSE ERROR at 2:1: expected )
-CHECK: PARSE ERROR at 2:1: expected )
-STATIC: PARSE ERROR at 2:1: expected )
-DYNAMIC: PARSE ERROR at 2:1: expected )
+$ py minilang.py ast tests\parse_err1.ml
+PARSE ERROR at 1:11: expected in
+[PASS] expected: PARSE ERROR at 1:11: expected in
 
-=== pass_div_mod_neg.ml ===
-AST: (+ (/ (- 0 7) 2) (% (- 0 7) 2))
-CHECK: OK
-STATIC: -4
-DYNAMIC: -4
+=== tests\parse_err2.ml
+max(1 + 2, 3
+# expect ast: PARSE ERROR at 2:1: expected )
 
-=== pass_max.ml ===
-AST: (* (max (+ 1 2) 3) 2)
-CHECK: OK
-STATIC: 6
-DYNAMIC: 6
+$ py minilang.py ast tests\parse_err2.ml
+PARSE ERROR at 2:1: expected )
+[PASS] expected: PARSE ERROR at 2:1: expected )
 
-=== pass_mod.ml ===
-AST: (+ (* (% 7 3) 2) 1)
-CHECK: OK
-STATIC: 3
-DYNAMIC: 3
+=== tests\pass_div_mod_neg.ml
+(0-7)/2 + (0-7)%2
+# expect ast: (+ (/ (- 0 7) 2) (% (- 0 7) 2))
+# expect check: OK
+# expect static: -4
+# expect dynamic: -4
 
-=== pass_pow_sub.ml ===
-AST: (- (^ (^ 2 3) 2) 411)
-CHECK: OK
-STATIC: -347
-DYNAMIC: -347
+$ py minilang.py ast tests\pass_div_mod_neg.ml
+(+ (/ (- 0 7) 2) (% (- 0 7) 2))
+[PASS] expected: (+ (/ (- 0 7) 2) (% (- 0 7) 2))
 
-=== runtime_err.ml ===
-AST: (/ 10 (- 2 2))
-CHECK: OK
-STATIC: RUNTIME ERROR: division by zero
-DYNAMIC: RUNTIME ERROR: division by zero
+$ py minilang.py check tests\pass_div_mod_neg.ml
+OK
+[PASS] expected: OK
 
-=== scope1.ml ===
-AST: (let base 5 (fun addBase x (+ x base) (let base 20 (call addBase 3))))
-CHECK: OK
-STATIC: 8
-DYNAMIC: 23
+$ py minilang.py run tests\pass_div_mod_neg.ml --scope=static
+-4
+[PASS] expected: -4
 
-=== scope2.ml ===
-AST: (let factor 2 (fun mult n (* n factor) (let factor 10 (if (< (call mult 4) 20) (call mult 3) 0))))
-CHECK: OK
-STATIC: 6
-DYNAMIC: 0
+$ py minilang.py run tests\pass_div_mod_neg.ml --scope=dynamic
+-4
+[PASS] expected: -4
 
-=== type_err1.ml ===
-AST: (if (< 1 2) 42 true)
-CHECK: TYPE ERROR: if branches must have same type, got int and bool
-STATIC: TYPE ERROR: if branches must have same type, got int and bool
-DYNAMIC: TYPE ERROR: if branches must have same type, got int and bool
+=== tests\pass_max.ml
+max(1+2,3)*2
+# expect ast: (* (max (+ 1 2) 3) 2)
+# expect check: OK
+# expect static: 6
+# expect dynamic: 6
 
-=== type_err2.ml ===
-AST: (fun inc x (+ x 1) (call inc true))
-CHECK: TYPE ERROR: function 'inc' expects int argument, got bool
-STATIC: TYPE ERROR: function 'inc' expects int argument, got bool
-DYNAMIC: TYPE ERROR: function 'inc' expects int argument, got bool
+$ py minilang.py ast tests\pass_max.ml
+(* (max (+ 1 2) 3) 2)
+[PASS] expected: (* (max (+ 1 2) 3) 2)
 
+$ py minilang.py check tests\pass_max.ml
+OK
+[PASS] expected: OK
+
+$ py minilang.py run tests\pass_max.ml --scope=static
+6
+[PASS] expected: 6
+
+$ py minilang.py run tests\pass_max.ml --scope=dynamic
+6
+[PASS] expected: 6
+
+=== tests\pass_mod.ml
+7%3*2+1
+# expect ast: (+ (* (% 7 3) 2) 1)
+# expect check: OK
+# expect static: 3
+# expect dynamic: 3
+
+$ py minilang.py ast tests\pass_mod.ml
+(+ (* (% 7 3) 2) 1)
+[PASS] expected: (+ (* (% 7 3) 2) 1)
+
+$ py minilang.py check tests\pass_mod.ml
+OK
+[PASS] expected: OK
+
+$ py minilang.py run tests\pass_mod.ml --scope=static
+3
+[PASS] expected: 3
+
+$ py minilang.py run tests\pass_mod.ml --scope=dynamic
+3
+[PASS] expected: 3
+
+=== tests\pass_pow_sub.ml
+2^3^2-411
+# expect ast: (- (^ (^ 2 3) 2) 411)
+# expect check: OK
+# expect static: -347
+# expect dynamic: -347
+
+$ py minilang.py ast tests\pass_pow_sub.ml
+(- (^ (^ 2 3) 2) 411)
+[PASS] expected: (- (^ (^ 2 3) 2) 411)
+
+$ py minilang.py check tests\pass_pow_sub.ml
+OK
+[PASS] expected: OK
+
+$ py minilang.py run tests\pass_pow_sub.ml --scope=static
+-347
+[PASS] expected: -347
+
+$ py minilang.py run tests\pass_pow_sub.ml --scope=dynamic
+-347
+[PASS] expected: -347
+
+=== tests\runtime_err.ml
+10 / (2 - 2)
+# expect check: OK
+# expect static: RUNTIME ERROR: division by zero
+# expect dynamic: RUNTIME ERROR: division by zero
+
+$ py minilang.py check tests\runtime_err.ml
+OK
+[PASS] expected: OK
+
+$ py minilang.py run tests\runtime_err.ml --scope=static
+RUNTIME ERROR: division by zero
+[PASS] expected: RUNTIME ERROR: division by zero
+
+$ py minilang.py run tests\runtime_err.ml --scope=dynamic
+RUNTIME ERROR: division by zero
+[PASS] expected: RUNTIME ERROR: division by zero
+
+=== tests\scope1.ml
+let base = 5 in
+let fun addBase(x) = x + base in
+let base = 20 in
+addBase(3)
+# expect ast:(let base 5 (fun addBase x (+ x base) (let base 20 (call addBase 3))))
+# expect check: OK
+# expect static: 8
+# expect dynamic: 23
+
+$ py minilang.py ast tests\scope1.ml
+(let base 5 (fun addBase x (+ x base) (let base 20 (call addBase 3))))
+[PASS] expected: (let base 5 (fun addBase x (+ x base) (let base 20 (call addBase 3))))
+
+$ py minilang.py check tests\scope1.ml
+OK
+[PASS] expected: OK
+
+$ py minilang.py run tests\scope1.ml --scope=static
+8
+[PASS] expected: 8
+
+$ py minilang.py run tests\scope1.ml --scope=dynamic
+23
+[PASS] expected: 23
+
+=== tests\scope2.ml
+let factor = 2 in
+let fun mult(n) = n * factor in
+let factor = 10 in
+if mult(4) < 20 then mult(3) else 0
+# expect ast:(let factor 2 (fun mult n (* n factor) (let factor 10 (if (< (call mult 4) 20) (call mult 3) 0))))
+# expect check: OK
+# expect static: 6
+# expect dynamic: 0
+
+$ py minilang.py ast tests\scope2.ml
+(let factor 2 (fun mult n (* n factor) (let factor 10 (if (< (call mult 4) 20) (call mult 3) 0))))
+[PASS] expected: (let factor 2 (fun mult n (* n factor) (let factor 10 (if (< (call mult 4) 20) (call mult 3) 0))))
+
+$ py minilang.py check tests\scope2.ml
+OK
+[PASS] expected: OK
+
+$ py minilang.py run tests\scope2.ml --scope=static
+6
+[PASS] expected: 6
+
+$ py minilang.py run tests\scope2.ml --scope=dynamic
+0
+[PASS] expected: 0
+
+=== tests\type_err1.ml
+if 1 < 2 then 42 else true
+# expect ast: (if (< 1 2) 42 true)
+# expect check: TYPE ERROR: if branches must have same type, got int and bool
+
+$ py minilang.py ast tests\type_err1.ml
+(if (< 1 2) 42 true)
+[PASS] expected: (if (< 1 2) 42 true)
+
+$ py minilang.py check tests\type_err1.ml
+TYPE ERROR: if branches must have same type, got int and bool
+[PASS] expected: TYPE ERROR: if branches must have same type, got int and bool
+
+=== tests\type_err2.ml
+let fun inc(x) = x + 1 in inc(true)
+# expect ast: (fun inc x (+ x 1) (call inc true))
+# expect check: TYPE ERROR: function 'inc' expects int argument, got bool
+
+$ py minilang.py ast tests\type_err2.ml
+(fun inc x (+ x 1) (call inc true))
+[PASS] expected: (fun inc x (+ x 1) (call inc true))
+
+$ py minilang.py check tests\type_err2.ml
+TYPE ERROR: function 'inc' expects int argument, got bool
+[PASS] expected: TYPE ERROR: function 'inc' expects int argument, got bool
+
+33/33 passed
